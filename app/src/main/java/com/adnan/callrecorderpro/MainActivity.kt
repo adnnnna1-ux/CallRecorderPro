@@ -12,24 +12,36 @@ import android.provider.ContactsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+
+private val Ink = Color(0xFF142B35)
+private val Teal = Color(0xFF087F72)
+private val Mint = Color(0xFF25C6A5)
+private val Pale = Color(0xFFEAF5F2)
+private val Muted = Color(0xFF71858A)
 
 data class RecentCall(val number: String, val type: String, val date: String)
 data class PhoneContact(val name: String, val number: String)
@@ -72,84 +84,90 @@ class MainActivity : ComponentActivity() {
 private fun CallRecorderApp(calls: List<RecentCall>, contacts: List<PhoneContact>, onCall: (String) -> Unit, onDefaultDialer: () -> Unit) {
     var dark by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
-    val colors = if (dark) darkColorScheme() else lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF176B55))
-    MaterialTheme(colorScheme = colors) {
-        Scaffold(
-            topBar = { CenterAlignedTopAppBar(title = { Text("Call Recorder Pro") }, actions = {
-                IconButton(onClick = { dark = !dark }) { Icon(Icons.Default.DarkMode, "تبديل المظهر") }
-            }) },
-            bottomBar = {
-                NavigationBar {
-                    NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Default.Call, null) }, label = { Text("السجل") })
-                    NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Default.Phone, null) }, label = { Text("اتصال") })
-                    NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Default.Person, null) }, label = { Text("جهات الاتصال") })
-                    NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Default.Settings, null) }, label = { Text("الإعدادات") })
+    val scheme = if (dark) darkColorScheme(primary = Mint, secondary = Teal, background = Color(0xFF101C22), surface = Color(0xFF1B2B32))
+        else lightColorScheme(primary = Teal, secondary = Mint, background = Color(0xFFF4F8F7), surface = Color.White)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        MaterialTheme(colorScheme = scheme) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                topBar = {
+                    CenterAlignedTopAppBar(
+                        title = {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("CALL RECORDER", fontSize = 11.sp, letterSpacing = 2.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Text("Pro", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        },
+                        navigationIcon = {
+                            Box(Modifier.padding(start = 14.dp).size(42.dp).clip(RoundedCornerShape(14.dp)).background(Pale), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.GraphicEq, null, tint = Teal)
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = { dark = !dark }) {
+                                Icon(if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, "تبديل المظهر")
+                            }
+                        },
+                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                    )
+                },
+                bottomBar = {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 8.dp) {
+                        val tabs = listOf(Triple("السجل", Icons.Rounded.History, 0), Triple("اتصال", Icons.Rounded.Dialpad, 1), Triple("الأسماء", Icons.Rounded.Contacts, 2), Triple("الإعدادات", Icons.Rounded.Settings, 3))
+                        tabs.forEach { (label, icon, index) ->
+                            NavigationBarItem(selected = tab == index, onClick = { tab = index }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 11.sp) })
+                        }
+                    }
                 }
-            }
-        ) { padding ->
-            when (tab) {
-                0 -> CallsScreen(calls, Modifier.padding(padding))
-                1 -> DialScreen(onCall, Modifier.padding(padding))
-                2 -> ContactsScreen(contacts, onCall, Modifier.padding(padding))
-                else -> SettingsScreen(onDefaultDialer, Modifier.padding(padding))
+            ) { padding ->
+                when (tab) {
+                    0 -> CallsScreen(calls, Modifier.padding(padding))
+                    1 -> DialScreen(onCall, Modifier.padding(padding))
+                    2 -> ContactsScreen(contacts, onCall, Modifier.padding(padding))
+                    else -> SettingsScreen(onDefaultDialer, Modifier.padding(padding))
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScreenHeading(kicker: String, title: String, subtitle: String) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+        Text(kicker.uppercase(), color = Teal, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(4.dp))
+        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 @Composable
 private fun CallsScreen(calls: List<RecentCall>, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(16.dp)) {
-        Text("سجل المكالمات", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(12.dp))
-        if (calls.isEmpty()) Text("لا توجد مكالمات لعرضها حالياً", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(calls) { c -> ElevatedCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Call, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column { Text(c.number); Text(c.type + " • " + c.date, style = MaterialTheme.typography.bodySmall) }
-                }
-            } }
+    Column(modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Spacer(Modifier.height(16.dp))
+        ScreenHeading("اتصالاتك", "سجل المكالمات", "كل مكالماتك الأخيرة بمكان واحد")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SummaryTile("إجمالي السجل", calls.size.toString(), Icons.Rounded.Call, Modifier.weight(1f))
+            SummaryTile("آخر نشاط", if (calls.isEmpty()) "—" else "حديث", Icons.Rounded.Schedule, Modifier.weight(1f))
         }
-    }
-}
-
-@Composable
-private fun DialScreen(onCall: (String) -> Unit, modifier: Modifier = Modifier) {
-    var number by remember { mutableStateOf("") }
-    Column(modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text("لوحة الاتصال", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(20.dp))
-        OutlinedTextField(value = number, onValueChange = { number = it.filter { ch -> ch.isDigit() || ch == '+' || ch == '*' || ch == '#' } },
-            label = { Text("رقم الهاتف") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
         Spacer(Modifier.height(18.dp))
-        Button(onClick = { if (number.isNotBlank()) onCall(number) }, enabled = number.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Call, null); Spacer(Modifier.width(8.dp)); Text("متابعة الاتصال")
-        }
-    }
-}
-
-@Composable
-private fun ContactsScreen(contacts: List<PhoneContact>, onCall: (String) -> Unit, modifier: Modifier = Modifier) {
-    var query by remember { mutableStateOf("") }
-    val filtered = contacts.filter { it.name.contains(query, true) || it.number.contains(query) }
-    Column(modifier.fillMaxSize().padding(16.dp)) {
-        Text("جهات الاتصال", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("بحث بالاسم أو الرقم") }, singleLine = true)
-        Spacer(Modifier.height(10.dp))
-        if (contacts.isEmpty()) Text("لا توجد جهات اتصال ظاهرة. تأكد من منح إذن جهات الاتصال.")
-        else if (filtered.isEmpty()) Text("لم نعثر على جهة اتصال مطابقة.")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(filtered) { contact ->
-                ElevatedCard(Modifier.fillMaxWidth().clickable { onCall(contact.number) }) {
+        Text("الأحدث", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        if (calls.isEmpty()) EmptyState(Icons.Rounded.History, "لا توجد مكالمات بعد", "ستظهر مكالماتك الأخيرة هنا بعد منح إذن سجل المكالمات.")
+        else LazyColumn(contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(calls) { c ->
+                ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Person, null, tint = MaterialTheme.colorScheme.primary)
+                        val missed = c.type == "فائتة"
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(if (missed) Color(0xFFFFEEEE) else Pale), contentAlignment = Alignment.Center) {
+                            Icon(if (missed) Icons.Rounded.CallMissed else if (c.type == "واردة") Icons.Rounded.CallReceived else Icons.Rounded.CallMade, null, tint = if (missed) Color(0xFFE35D68) else Teal)
+                        }
                         Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) { Text(contact.name); Text(contact.number, style = MaterialTheme.typography.bodySmall) }
-                        IconButton(onClick = { onCall(contact.number) }) { Icon(Icons.Default.Call, "اتصال") }
+                        Column(Modifier.weight(1f)) {
+                            Text(c.number, fontWeight = FontWeight.Bold)
+                            Text(c.type, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        }
+                        Text(c.date, color = Muted, fontSize = 10.sp)
                     }
                 }
             }
@@ -158,18 +176,131 @@ private fun ContactsScreen(contacts: List<PhoneContact>, onCall: (String) -> Uni
 }
 
 @Composable
-private fun SettingsScreen(onDefaultDialer: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("الإعدادات", style = MaterialTheme.typography.headlineSmall)
-        ElevatedCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Text("تطبيق الهاتف الافتراضي", style = MaterialTheme.typography.titleMedium)
-                Text("يتيح دور تطبيق الهاتف الافتراضي استقبال أحداث المكالمات وإدارة واجهتها عبر واجهات أندرويد الرسمية.")
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onDefaultDialer, modifier = Modifier.fillMaxWidth()) { Text("تعيين كتطبيق الاتصال الافتراضي") }
+private fun SummaryTile(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
+    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Teal)
+            Spacer(Modifier.width(9.dp))
+            Column {
+                Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                Text(label, color = Muted, fontSize = 10.sp)
             }
         }
-        Text("تسجيل المكالمات غير مفعّل. تعيين التطبيق افتراضياً لا يمنح صلاحية تسجيل صوت الطرفين؛ ذلك يعتمد على الجهاز وإصدار أندرويد والسياسات والقانون.", color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+private fun DialScreen(onCall: (String) -> Unit, modifier: Modifier = Modifier) {
+    var number by remember { mutableStateOf("") }
+    val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
+    Column(modifier.fillMaxSize().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(18.dp))
+        ScreenHeading("اتصال سريع", "لوحة الأرقام", "اكتب الرقم أو استخدم لوحة الاتصال")
+        OutlinedTextField(
+            value = number, onValueChange = { number = it.filter { ch -> ch.isDigit() || ch == '+' || ch == '*' || ch == '#' } },
+            modifier = Modifier.fillMaxWidth(), placeholder = { Text("أدخل رقم الهاتف") }, singleLine = true,
+            textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            trailingIcon = { if (number.isNotEmpty()) IconButton(onClick = { number = number.dropLast(1) }) { Icon(Icons.Rounded.Backspace, "مسح") } },
+            shape = RoundedCornerShape(18.dp)
+        )
+        Spacer(Modifier.height(18.dp))
+        keys.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                row.forEach { key ->
+                    Box(Modifier.weight(1f).padding(vertical = 5.dp).height(58.dp).clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface).clickable { number += key }, contentAlignment = Alignment.Center) {
+                        Text(key, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.size(66.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Mint, Teal))).clickable { if (number.isNotBlank()) onCall(number) }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Call, "اتصال", tint = Color.White, modifier = Modifier.size(29.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("اتصال", color = Teal, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun ContactsScreen(contacts: List<PhoneContact>, onCall: (String) -> Unit, modifier: Modifier = Modifier) {
+    var query by remember { mutableStateOf("") }
+    val filtered = contacts.filter { it.name.contains(query, true) || it.number.contains(query) }
+    Column(modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Spacer(Modifier.height(16.dp))
+        ScreenHeading("دليل الهاتف", "جهات الاتصال", "ابحث بسرعة وتواصل مع الأشخاص")
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("ابحث بالاسم أو الرقم") },
+            leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true, shape = RoundedCornerShape(16.dp))
+        Spacer(Modifier.height(12.dp))
+        if (contacts.isEmpty()) EmptyState(Icons.Rounded.Contacts, "قائمة الأسماء فارغة", "اسمح للتطبيق بالوصول إلى جهات الاتصال لعرضها هنا.")
+        else if (filtered.isEmpty()) Text("ما لقينا نتيجة مطابقة.", color = Muted)
+        LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(filtered) { contact ->
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Row(Modifier.fillMaxWidth().clickable { onCall(contact.number) }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(42.dp).clip(CircleShape).background(Pale), contentAlignment = Alignment.Center) {
+                            Text(contact.name.take(1).uppercase(), color = Teal, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) { Text(contact.name, fontWeight = FontWeight.Bold); Text(contact.number, color = Muted, fontSize = 12.sp) }
+                        IconButton(onClick = { onCall(contact.number) }) { Icon(Icons.Rounded.Call, "اتصال", tint = Teal) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, message: String) {
+    Column(Modifier.fillMaxWidth().padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(76.dp).clip(CircleShape).background(Pale), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Teal, modifier = Modifier.size(34.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(5.dp))
+        Text(message, color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun SettingsScreen(onDefaultDialer: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Spacer(Modifier.height(8.dp))
+        ScreenHeading("تحكم وخصوصية", "الإعدادات", "خصص تجربة استخدام التطبيق")
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Pale), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.PhoneAndroid, null, tint = Teal)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("تطبيق الهاتف الافتراضي", fontWeight = FontWeight.Bold)
+                        Text("إدارة واجهة المكالمات عبر أندرويد", color = Muted, fontSize = 11.sp)
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onDefaultDialer, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+                    Icon(Icons.Rounded.CheckCircle, null); Spacer(Modifier.width(8.dp)); Text("تعيين كتطبيق الاتصال الافتراضي")
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Security, null, tint = Teal)
+                    Spacer(Modifier.width(9.dp))
+                    Text("الخصوصية والتسجيل", fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("ميزة تسجيل صوت المكالمات غير مفعّلة في هذه النسخة. تعيين التطبيق افتراضياً لا يضمن تسجيل صوت الطرفين؛ ذلك يعتمد على دعم الجهاز وإصدار أندرويد والسياسات والقانون.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
+        }
+        Text("CALL RECORDER PRO  •  الإصدار 1.0.0", color = Muted, fontSize = 10.sp)
     }
 }
 
