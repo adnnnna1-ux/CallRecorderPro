@@ -60,15 +60,29 @@ class MainActivity : ComponentActivity() {
     private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshData() }
     private var calls by mutableStateOf<List<RecentCall>>(emptyList())
     private var contacts by mutableStateOf<List<PhoneContact>>(emptyList())
+    private var initialDialNumber by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initialDialNumber = dialNumberFromIntent(intent)
         refreshData()
         setContent {
-            CallRecorderApp(calls, contacts,
-                onCall = { number -> startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))) },
+            CallRecorderApp(calls, contacts, initialDialNumber,
+                onInitialNumberConsumed = { initialDialNumber = "" },
+                onCall = { number -> startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null))) },
                 onDefaultDialer = { requestDefaultDialer() })
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        initialDialNumber = dialNumberFromIntent(intent)
+    }
+
+    private fun dialNumberFromIntent(intent: Intent?): String {
+        if (intent?.action != Intent.ACTION_DIAL && intent?.action != Intent.ACTION_VIEW) return ""
+        return intent.data?.schemeSpecificPart?.filter { it.isDigit() || it == '+' || it == '*' || it == '#' } ?: ""
     }
 
     override fun onResume() { super.onResume(); refreshData() }
@@ -99,7 +113,14 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CallRecorderApp(calls: List<RecentCall>, contacts: List<PhoneContact>, onCall: (String) -> Unit, onDefaultDialer: () -> Unit) {
+private fun CallRecorderApp(
+    calls: List<RecentCall>,
+    contacts: List<PhoneContact>,
+    initialNumber: String,
+    onInitialNumberConsumed: () -> Unit,
+    onCall: (String) -> Unit,
+    onDefaultDialer: () -> Unit
+) {
     var dark by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     val scheme = if (dark) darkColorScheme(primary = Mint, secondary = Teal, background = Color(0xFF101C22), surface = Color(0xFF1B2B32))
@@ -140,7 +161,7 @@ private fun CallRecorderApp(calls: List<RecentCall>, contacts: List<PhoneContact
             ) { padding ->
                 when (tab) {
                     0 -> CallsScreen(calls, Modifier.padding(padding))
-                    1 -> DialScreen(onCall, Modifier.padding(padding))
+                    1 -> DialScreen(onCall, initialNumber, onInitialNumberConsumed, Modifier.padding(padding))
                     2 -> ContactsScreen(contacts, onCall, Modifier.padding(padding))
                     else -> SettingsScreen(onDefaultDialer, Modifier.padding(padding))
                 }
@@ -208,8 +229,19 @@ private fun SummaryTile(label: String, value: String, icon: androidx.compose.ui.
 }
 
 @Composable
-private fun DialScreen(onCall: (String) -> Unit, modifier: Modifier = Modifier) {
-    var number by remember { mutableStateOf("") }
+private fun DialScreen(
+    onCall: (String) -> Unit,
+    initialNumber: String,
+    onInitialNumberConsumed: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var number by remember { mutableStateOf(initialNumber) }
+    LaunchedEffect(initialNumber) {
+        if (initialNumber.isNotBlank()) {
+            number = initialNumber
+            onInitialNumberConsumed()
+        }
+    }
     val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
     Column(modifier.fillMaxSize().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(18.dp))
