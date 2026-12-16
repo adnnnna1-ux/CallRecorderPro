@@ -134,7 +134,7 @@ private fun CallRecorderApp(
     onDefaultDialer: () -> Unit
 ) {
     var dark by remember { mutableStateOf(false) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(1) }
     val scheme = if (dark) darkColorScheme(primary = Mint, secondary = Teal, background = Color(0xFF101C22), surface = Color(0xFF1B2B32))
         else lightColorScheme(primary = Teal, secondary = Mint, background = Color(0xFFF4F8F7), surface = Color.White)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
