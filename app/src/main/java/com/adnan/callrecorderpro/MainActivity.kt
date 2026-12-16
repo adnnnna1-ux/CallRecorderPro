@@ -107,12 +107,38 @@ class MainActivity : ComponentActivity() {
 
     private fun requestDefaultDialer() {
         val rm = getSystemService(RoleManager::class.java)
+        val telecom = getSystemService(TelecomManager::class.java)
+
+        // Diagnose the exact manifest components Android uses to qualify a dialer.
+        val dialIntent = Intent(Intent.ACTION_DIAL).setPackage(packageName)
+        val dialActivity = packageManager.resolveActivity(dialIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        val serviceInfo = runCatching {
+            packageManager.getServiceInfo(
+                android.content.ComponentName(this, PhoneCallService::class.java),
+                PackageManager.GET_META_DATA
+            )
+        }.getOrNull()
+        val serviceValid = serviceInfo != null &&
+            serviceInfo.exported &&
+            serviceInfo.permission == "android.permission.BIND_INCALL_SERVICE" &&
+            serviceInfo.metaData?.getBoolean("android.telecom.IN_CALL_SERVICE_UI", false) == true
+        val dialValid = dialActivity?.activityInfo?.packageName == packageName
+        val diagnostic = "فحص توافق تطبيق الهاتف:\n" +
+            "ACTION_DIAL: " + if (dialValid) "سليم" else "غير مكتشف" + "\n" +
+            "InCallService: " + if (serviceValid) "سليم" else "غير مكتمل" + "\n" +
+            "Role متاح: " + rm.isRoleAvailable(RoleManager.ROLE_DIALER) + "\n" +
+            "Role مملوك: " + rm.isRoleHeld(RoleManager.ROLE_DIALER) + "\n" +
+            "تطبيق الهاتف الحالي: " + (telecom.defaultDialerPackage ?: "غير محدد")
+
         if (!rm.isRoleAvailable(RoleManager.ROLE_DIALER)) {
-            Toast.makeText(this, "هذا الجهاز لا يتيح دور تطبيق الهاتف", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "النظام لا يتيح دور تطبيق الهاتف.\\n$diagnostic", Toast.LENGTH_LONG).show()
         } else if (rm.isRoleHeld(RoleManager.ROLE_DIALER)) {
-            Toast.makeText(this, "التطبيق معيّن بالفعل كتطبيق الهاتف الافتراضي", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "التطبيق هو الافتراضي بالفعل.\\n$diagnostic", Toast.LENGTH_LONG).show()
             requestContactsPermissionIfNeeded()
+        } else if (!dialValid || !serviceValid) {
+            Toast.makeText(this, "اكتشف الفحص سبباً في مكونات التطبيق.\\n$diagnostic", Toast.LENGTH_LONG).show()
         } else {
+            Toast.makeText(this, diagnostic, Toast.LENGTH_LONG).show()
             requestRole.launch(rm.createRequestRoleIntent(RoleManager.ROLE_DIALER))
         }
     }
