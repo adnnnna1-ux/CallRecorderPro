@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CallRecorderApp(calls: List<RecentCall>, contacts: List<PhoneContact>, onCall: (String) -> Unit, onDefaultDialer: () -> Unit) {
     var dark by remember { mutableStateOf(false) }
