@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CallRecorderApp(calls, contacts, initialDialNumber,
                 onInitialNumberConsumed = { initialDialNumber = "" },
-                onCall = { number -> startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null))) },
+                onCall = { number -> placePhoneCall(number) },
                 onDefaultDialer = { requestDefaultDialer() })
         }
     }
@@ -83,6 +83,18 @@ class MainActivity : ComponentActivity() {
     private fun dialNumberFromIntent(intent: Intent?): String {
         if (intent?.action != Intent.ACTION_DIAL && intent?.action != Intent.ACTION_VIEW) return ""
         return intent.data?.schemeSpecificPart?.filter { it.isDigit() || it == '+' || it == '*' || it == '#' } ?: ""
+    }
+
+    private fun placePhoneCall(number: String) {
+        if (number.isBlank()) return
+        val uri = Uri.fromParts("tel", number, null)
+        try {
+            getSystemService(TelecomManager::class.java).placeCall(uri, Bundle())
+        } catch (_: SecurityException) {
+            startActivity(Intent(Intent.ACTION_DIAL, uri))
+        } catch (_: Exception) {
+            Toast.makeText(this, "تعذر بدء الاتصال، جرّب تطبيق الهاتف الافتراضي", Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onResume() { super.onResume(); refreshData() }
