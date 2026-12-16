@@ -124,8 +124,8 @@ class MainActivity : ComponentActivity() {
             serviceInfo.metaData?.getBoolean("android.telecom.IN_CALL_SERVICE_UI", false) == true
         val dialValid = dialActivity?.activityInfo?.packageName == packageName
         val diagnostic = "فحص توافق تطبيق الهاتف:\n" +
-            "ACTION_DIAL: " + if (dialValid) "سليم" else "غير مكتشف" + "\n" +
-            "InCallService: " + if (serviceValid) "سليم" else "غير مكتمل" + "\n" +
+            "ACTION_DIAL: " + (if (dialValid) "سليم" else "غير مكتشف") + "\n" +
+            "InCallService: " + (if (serviceValid) "سليم" else "غير مكتمل") + "\n" +
             "Role متاح: " + rm.isRoleAvailable(RoleManager.ROLE_DIALER) + "\n" +
             "Role مملوك: " + rm.isRoleHeld(RoleManager.ROLE_DIALER) + "\n" +
             "تطبيق الهاتف الحالي: " + (telecom.defaultDialerPackage ?: "غير محدد")
