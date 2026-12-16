@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,17 +48,22 @@ data class RecentCall(val number: String, val type: String, val date: String)
 data class PhoneContact(val name: String, val number: String)
 
 class MainActivity : ComponentActivity() {
-    private val requestRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
-    private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshData() }
+    private val requestRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            Toast.makeText(this, "تم تعيين التطبيق كتطبيق الهاتف الافتراضي", Toast.LENGTH_LONG).show()
+            requestContactsPermissionIfNeeded()
+        } else {
+            Toast.makeText(this, "لم يتم تعيين التطبيق كتطبيق الهاتف الافتراضي", Toast.LENGTH_LONG).show()
+        }
+        refreshData()
+    }
+    private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshData() }
     private var calls by mutableStateOf<List<RecentCall>>(emptyList())
     private var contacts by mutableStateOf<List<PhoneContact>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         refreshData()
-        val missing = arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CONTACTS)
-            .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isNotEmpty()) requestPermissions.launch(missing.toTypedArray())
         setContent {
             CallRecorderApp(calls, contacts,
                 onCall = { number -> startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))) },
@@ -74,8 +80,20 @@ class MainActivity : ComponentActivity() {
 
     private fun requestDefaultDialer() {
         val rm = getSystemService(RoleManager::class.java)
-        if (rm.isRoleAvailable(RoleManager.ROLE_DIALER) && !rm.isRoleHeld(RoleManager.ROLE_DIALER))
+        if (!rm.isRoleAvailable(RoleManager.ROLE_DIALER)) {
+            Toast.makeText(this, "هذا الجهاز لا يتيح دور تطبيق الهاتف", Toast.LENGTH_LONG).show()
+        } else if (rm.isRoleHeld(RoleManager.ROLE_DIALER)) {
+            Toast.makeText(this, "التطبيق معيّن بالفعل كتطبيق الهاتف الافتراضي", Toast.LENGTH_LONG).show()
+            requestContactsPermissionIfNeeded()
+        } else {
             requestRole.launch(rm.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+        }
+    }
+
+    private fun requestContactsPermissionIfNeeded() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions.launch(Manifest.permission.READ_CONTACTS)
+        }
     }
 }
 
